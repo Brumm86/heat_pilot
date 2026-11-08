@@ -31,6 +31,13 @@ start of one night back hour by hour; "skip setback" cancels the night.
 
 A room can be boosted: for a configurable time its thermostats are turned up
 to their maximum. The end is persisted and re-armed after a restart.
+
+A room can have its comfort forced until a time of day (default one hour from
+now, never beyond 23:59 of the same day). Until then the room stays at its
+comfort temperature whatever the schedule, the night setback or a paused
+schedule say. When the time is reached the schedule is paused for the rest of
+the day (setback until midnight); ending the forced comfort by hand instead
+simply gives the schedule back. The end is persisted and re-armed after a restart.
 """
 
 from __future__ import annotations
@@ -70,7 +77,7 @@ from homeassistant.core import (
     HomeAssistant,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
@@ -243,6 +250,7 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
         self._unsubs: list[CALLBACK_TYPE] = []
         self._return_unsub: CALLBACK_TYPE | None = None
         self._boost_unsubs: dict[str, CALLBACK_TYPE] = {}
+        self._comfort_unsubs: dict[str, CALLBACK_TYPE] = {}
         self._night_unsubs: dict[str, CALLBACK_TYPE] = {}
         # Whether the room's night window was running at the last boundary check.
         self._night_was_active: dict[str, bool] = {}
@@ -266,6 +274,7 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
             self._arm_night(room_id)
         self._expire_or_schedule_return()
         self._restore_boosts(now)
+        self._restore_forced_comforts(now)
         self.async_set_updated_data(self._compute_all(now))
 
         if self.hass.is_running:
@@ -324,6 +333,9 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
         for cancel in self._boost_unsubs.values():
             cancel()
         self._boost_unsubs.clear()
+        for cancel in self._comfort_unsubs.values():
+            cancel()
+        self._comfort_unsubs.clear()
         for cancel in self._night_unsubs.values():
             cancel()
         self._night_unsubs.clear()
@@ -454,6 +466,7 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
             max_temp=float(g["max_temp"]),
             boost_active=self.boost_active(room.room_id, now),
             plan_paused=self.plan_paused(room.room_id, now),
+            comfort_forced=self.comfort_forced(room.room_id, now),
             night_setback_active=bool(r["night_setback"])
             and room.night_setback_available
             and self._night_window_active(room.room_id, now),
@@ -473,6 +486,7 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
             and not inputs.absence_mode
             and (
                 inputs.boost_active  # explicit, beats room absence
+                or inputs.comfort_forced  # explicit as well
                 or (
                     not room_absent_shutdown
                     and not inputs.plan_paused
@@ -515,7 +529,8 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
                     and not self.store.room(room.room_id)["skip_setback"]
                 )
             )
-            and not inputs.boost_active,
+            and not inputs.boost_active
+            and not inputs.comfort_forced,
             in_comfort=in_comfort,
         )
 
@@ -587,6 +602,11 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
             ):
                 # No heating outside the heating period, not even a boost.
                 self._clear_boost(room_id)
+            if self.comfort_until(room_id) is not None and not self._period_active(
+                dt_util.as_local(now).date()
+            ):
+                # Nor does a forced comfort heat outside the heating period.
+                self._clear_forced_comfort(room_id)
             self._refresh_timers(room, now)
             self._note_heating(room, now)
             status = self._compute_status(room, now)
@@ -1015,6 +1035,112 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
                 self._schedule_boost_end(room_id)
             else:
                 self._clear_boost(room_id)
+
+    # ------------------------------------------------------------ forced comfort
+
+    def comfort_until(self, room_id: str) -> datetime | None:
+        """When the room's forced comfort ends (None if there is none)."""
+        raw = self.store.room(room_id)["comfort_until"]
+        return dt_util.parse_datetime(raw) if raw else None
+
+    def comfort_forced(self, room_id: str, now: datetime | None = None) -> bool:
+        until = self.comfort_until(room_id)
+        return until is not None and until > (now or dt_util.utcnow())
+
+    def default_comfort_until(self, now: datetime | None = None) -> datetime:
+        """One hour from now, but not beyond 23:59 of today (local time)."""
+        now = now or dt_util.utcnow()
+        local = dt_util.as_local(now)
+        end_of_day = local.replace(hour=23, minute=59, second=0, microsecond=0)
+        until = min(local + timedelta(hours=1), end_of_day)
+        if until <= local:  # the last minute of the day
+            until = local + timedelta(minutes=1)
+        return dt_util.as_utc(until)
+
+    async def async_start_forced_comfort(
+        self, room_id: str, until: datetime | None = None
+    ) -> None:
+        """Force comfort until ``until`` (default: one hour from now)."""
+        room = self.rooms.get(room_id)
+        if room is None or not room.thermostats:
+            return
+        now = dt_util.utcnow()
+        until = until or self.default_comfort_until(now)
+        if until <= now:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="comfort_until_past"
+            )
+        self.store.room(room_id)["comfort_until"] = dt_util.as_utc(until).isoformat()
+        self._schedule_forced_comfort_end(room_id)
+        self.store.schedule_save()
+        await self.async_evaluate_room(room_id)
+
+    async def async_set_comfort_until_time(self, room_id: str, value: dt_time) -> None:
+        """Set the end of the forced comfort to a time of day (today, local)."""
+        local_now = dt_util.as_local(dt_util.utcnow())
+        until = local_now.replace(
+            hour=value.hour, minute=value.minute, second=0, microsecond=0
+        )
+        await self.async_start_forced_comfort(room_id, dt_util.as_utc(until))
+
+    async def async_stop_forced_comfort(self, room_id: str) -> None:
+        """End a forced comfort early; the schedule applies again."""
+        if self.rooms.get(room_id) is None:
+            return
+        self._clear_forced_comfort(room_id)
+        await self.async_evaluate_room(room_id)
+
+    def _clear_forced_comfort(self, room_id: str) -> None:
+        if cancel := self._comfort_unsubs.pop(room_id, None):
+            cancel()
+        room_state = self.store.room(room_id)
+        if room_state["comfort_until"] is not None:
+            room_state["comfort_until"] = None
+            self.store.schedule_save()
+
+    def _expire_forced_comfort(self, room_id: str, until: datetime) -> None:
+        """The end time was reached: setback for the rest of that day.
+
+        The schedule counts as paused for today (as with "pause schedule
+        today") and a pending "skip setback" is dropped, so the room really
+        falls back to its setback temperature until midnight.
+        """
+        room_state = self.store.room(room_id)
+        if (
+            dt_util.as_local(until).date() == dt_util.as_local(dt_util.utcnow()).date()
+        ):
+            if self.rooms[room_id].schedule is not None:
+                room_state["plan_paused_day"] = dt_util.as_local(until).date().isoformat()
+            room_state["skip_setback"] = False
+        self._clear_forced_comfort(room_id)
+
+    def _schedule_forced_comfort_end(self, room_id: str) -> None:
+        if cancel := self._comfort_unsubs.pop(room_id, None):
+            cancel()
+        until = self.comfort_until(room_id)
+        if until is None:
+            return
+
+        @callback
+        def _end(_now: datetime) -> None:
+            self._comfort_unsubs.pop(room_id, None)
+            self._expire_forced_comfort(room_id, until)
+            self._spawn(self.async_evaluate_room(room_id))
+
+        self._comfort_unsubs[room_id] = async_track_point_in_time(
+            self.hass, _end, until
+        )
+
+    def _restore_forced_comforts(self, now: datetime) -> None:
+        """After a restart: re-arm running forced comforts, finish expired ones."""
+        for room_id in self.rooms:
+            until = self.comfort_until(room_id)
+            if until is None:
+                continue
+            if until > now:
+                self._schedule_forced_comfort_end(room_id)
+            else:
+                self._expire_forced_comfort(room_id, until)
 
     # -------------------------------------------------------------- absence end
 

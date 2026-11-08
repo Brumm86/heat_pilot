@@ -250,3 +250,37 @@ def test_skip_setback_beats_the_night_setback() -> None:
         replace(BASE, schedule_on=False, skip_setback=True, night_setback_active=True)
     )
     assert result.reason is Reason.COMFORT_SKIPPED
+
+
+def test_forced_comfort_beats_schedule_night_setback_and_pause() -> None:
+    forced = replace(BASE, comfort_forced=True, schedule_on=False)
+    result = decide(forced)
+    assert (result.hvac_mode, result.target, result.reason) == (
+        HVAC_HEAT,
+        21.0,
+        Reason.FORCED_COMFORT,
+    )
+    assert decide(replace(forced, night_setback_active=True)).reason is Reason.FORCED_COMFORT
+    assert decide(replace(forced, plan_paused=True)).reason is Reason.FORCED_COMFORT
+    assert decide(replace(forced, skip_setback=True)).reason is Reason.FORCED_COMFORT
+
+
+def test_forced_comfort_beats_room_absence_but_respects_the_max_limit() -> None:
+    absent = replace(
+        BASE,
+        comfort_forced=True,
+        has_persons=True,
+        persons_away_beyond_delay=True,
+        comfort_temp=26.0,
+    )
+    result = decide(absent)
+    assert (result.target, result.reason) == (24.0, Reason.FORCED_COMFORT)
+    assert decide(replace(absent, max_limit_enabled=False)).target == 26.0
+
+
+def test_boost_door_absence_mode_and_period_beat_forced_comfort() -> None:
+    forced = replace(BASE, comfort_forced=True)
+    assert decide(replace(forced, boost_active=True)).reason is Reason.BOOST
+    assert decide(replace(forced, opening_open_beyond_delay=True)).reason is Reason.OPENING
+    assert decide(replace(forced, absence_mode=True)).reason is Reason.ABSENCE_MODE
+    assert decide(replace(forced, period_active=False)).reason is Reason.OUTSIDE_PERIOD

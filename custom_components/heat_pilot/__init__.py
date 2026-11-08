@@ -182,6 +182,7 @@ _ENTITY_DOMAINS = ("switch", "number", "sensor", "button", "time", "binary_senso
 _THERMOSTAT_ONLY_KEYS = (
     "comfort", "setback", "skip_setback", "boost", "boost_minutes", "plan_paused",
     "night_setback", "next_night_setback", "night_setback_later", "setpoint",
+    "comfort_force", "comfort_until",
     "door_warning_setback_only", "door_warning_heating_only", "opening_shutdown",
     "absence_shutdown", "max_limit",
 )

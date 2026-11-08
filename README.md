@@ -8,6 +8,7 @@ Zentrale, raumweise Heizungssteuerung für Home Assistant. Heat Pilot entscheide
 - „Absenkung überspringen“ pro Raum (einmalig, endet automatisch zum nächsten Komfortbeginn)
 - „Erzwungene Nachtabsenkung“ (Raumschalter, standardmäßig aus; jeder Raum mit Thermostat, mit oder ohne Zeitplan): In den globalen Nachtzeiten (Standard So–Do-Nächte 20:30–05:00, Fr+Sa-Nächte 21:30–05:00) bleibt der Raum auf der Absenktemperatur; eine Handeinstellung darüber wird sofort zurückgenommen, eine niedrigere bleibt. Eine Nacht gehört zu dem Tag, an dem sie beginnt. Ein Zeitplan in der Komfortphase geht vor, „Absenkung überspringen“ hebt die Nacht auf. Ein ausgeschaltetes Thermostat bleibt aus. Der Button „Absenkung eine Stunde später“ verschiebt den Beginn der laufenden/nächsten Nacht je Klick um eine Stunde (Sensor „Nächste Absenkung“ zeigt den Beginn)
 - „Boost“ pro Raum: volle Heizleistung für eine einstellbare Zeit (Standard 30 Minuten), danach zurück zum Zeitplan
+- „Komfort erzwingen“ pro Raum: Komforttemperatur bis zu einer einstellbaren Uhrzeit (Standard eine Stunde später, höchstens bis 23:59), unabhängig von Zeitplan und Nachtabsenkung; danach gilt für den Rest des Tages die Absenktemperatur
 - Abschalten bei offener Tür oder offenem Fenster (Wartezeit einstellbar)
 - Abschalten, wenn alle zugeordneten Personen länger abwesend sind
 - Abwesenheitsmodus für das ganze Haus (Frostschutz) mit optionaler Rückkehrzeit
@@ -23,9 +24,10 @@ Zentrale, raumweise Heizungssteuerung für Home Assistant. Heat Pilot entscheide
 2. Abwesenheitsmodus: Frostschutztemperatur
 3. Tür/Fenster länger offen als die Wartezeit: aus
 4. Boost (zeitlich begrenzt, manuell gestartet): 30 °C bzw. Maximum des Thermostats, ignoriert die Maximaltemperatur-Begrenzung
-5. Alle Raum-Personen länger abwesend: aus
-6. Heizplan für heute pausiert: Absenktemperatur
-7. Zeitplan: Komfort- oder Absenktemperatur
+5. Komfort erzwungen (bis zur eingestellten Uhrzeit): Komforttemperatur, schlägt Zeitplan, Nachtabsenkung und Raumabwesenheit; die Maximaltemperatur-Begrenzung gilt weiter
+6. Alle Raum-Personen länger abwesend: aus
+7. Heizplan für heute pausiert: Absenktemperatur
+8. Zeitplan: Komfort- oder Absenktemperatur
 
 ## Installation (HACS)
 

@@ -36,6 +36,7 @@ async def async_setup_entry(
         if room.thermostats:
             entities.append(SkipSetbackSwitch(coordinator, room_id))
             entities.append(BoostSwitch(coordinator, room_id))
+            entities.append(ForcedComfortSwitch(coordinator, room_id))
         if coordinator.rooms[room_id].schedule:
             entities.append(PlanPauseSwitch(coordinator, room_id))
         if coordinator.rooms[room_id].night_setback_available:
@@ -163,6 +164,32 @@ class BoostSwitch(HeatPilotEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_stop_boost(self._room_id)
+
+
+class ForcedComfortSwitch(HeatPilotEntity, SwitchEntity):
+    """Force the comfort temperature until a time of day, whatever the schedule says."""
+
+    _attr_icon = "mdi:sun-thermometer-outline"
+
+    def __init__(self, coordinator: HeatPilotCoordinator, room_id: str) -> None:
+        super().__init__(coordinator, "comfort_force", room_id)
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.comfort_forced(self._room_id)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        until = self.coordinator.comfort_until(self._room_id)
+        if until is None or not self.is_on:
+            return None
+        return {"ends_at": until.isoformat()}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_start_forced_comfort(self._room_id)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_stop_forced_comfort(self._room_id)
 
 
 class SkipSetbackSwitch(HeatPilotEntity, SwitchEntity):

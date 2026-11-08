@@ -123,6 +123,9 @@
       },
       "plan_paused": {
         "name": "Pause schedule today"
+      },
+      "comfort_force": {
+        "name": "Force comfort"
       }
     },
     "number": {
@@ -158,7 +161,8 @@
           "comfort_skipped": "Comfort (setback skipped)",
           "boost": "Boost",
           "plan_paused": "Schedule paused",
-          "night_setback": "Night setback"
+          "night_setback": "Night setback",
+          "forced_comfort": "Forced comfort"
         }
       },
       "heating_period": {
@@ -197,6 +201,9 @@
       },
       "night_weekend_end": {
         "name": "Night Fri+Sat: end"
+      },
+      "comfort_until": {
+        "name": "Comfort until"
       }
     },
     "button": {
@@ -242,6 +249,9 @@
     },
     "zha_missing": {
       "message": "The ZHA integration is not loaded; pairing mode cannot be started."
+    },
+    "comfort_until_past": {
+      "message": "The end time of the forced comfort is already past."
     }
   },
   "selector": {

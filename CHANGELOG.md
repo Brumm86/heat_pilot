@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- Neu: **Komfort erzwingen** pro Raum mit Thermostat (Schalter „Komfort erzwingen“ plus Uhrzeit „Komfort bis“). Beim Einschalten steht der Raum sofort auf der Komforttemperatur – egal, was Zeitplan, erzwungene Nachtabsenkung, „Absenkung überspringen“ oder „Heizplan heute pausieren“ sagen – und die Endzeit steht auf einer Stunde später (höchstens 23:59 desselben Tages). Die Endzeit lässt sich über die Uhrzeit-Entität ändern (nur heute, nicht in der Vergangenheit); wird die Uhrzeit gesetzt, während der Schalter aus ist, startet die erzwungene Komfortphase bis dahin.
+- Nach Ablauf der Endzeit gilt für den Rest des Tages die Absenktemperatur: Der Zeitplan zählt für heute als pausiert (wie bei „Heizplan heute pausieren“, bei Räumen mit Zeitplan sichtbar an diesem Schalter), eine übrige „Absenkung überspringen“ entfällt; um 00:00 Uhr gilt wieder der Zeitplan. Wird die erzwungene Komfortphase dagegen von Hand vorzeitig beendet, gilt der Zeitplan sofort wieder.
+- Vorrang: Heizperiode (auch pausiert), Abwesenheitsmodus, offene Tür/Fenster und Boost stehen über der erzwungenen Komfortphase; sie schlägt Raumabwesenheit, Zeitplan und Nachtabsenkung. Die Maximaltemperatur-Begrenzung gilt weiter. Außerhalb der Heizperiode endet sie. Neuer Raumstatus „Komfort erzwungen“. Die Endzeit bleibt über einen Neustart erhalten; eine währenddessen abgelaufene Phase wirkt wie beschrieben (Absenkung bis 00:00 Uhr).
+- Karte: Gruppe „Komfort erzwingen“ im Raum (nur bei aktiver Heizperiode); das Feld „Komfort bis“ erscheint erst, wenn der Schalter an ist.
+
 ## 0.16.0
 
 - Karte: Die Raumkacheln lassen sich per Drag & Drop umsortieren. Mit der Maus wird die Kachel einfach gezogen, auf dem Touchscreen (Companion App) zuerst etwa eine drittel Sekunde gedrückt gehalten (kurze Vibration) und dann gezogen; bei normaler Wischbewegung scrollt die Seite weiter wie gewohnt. Beim Ziehen springen die anderen Kacheln live an ihren neuen Platz; eine aufgeklappte Kachel wird dabei eingeklappt. Bedienelemente auf der Kachel (+/−, Schalter, Regler) lösen kein Ziehen aus, und nach dem Ablegen wird die Kachel nicht versehentlich auf- oder zugeklappt.

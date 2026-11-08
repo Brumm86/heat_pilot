@@ -62,6 +62,9 @@
       boost: "Boost",
       boost_until: "bis",
       boost_minutes: "Boost-Dauer",
+      comfort_force: "Komfort erzwingen",
+      comfort_until: "Komfort bis",
+      grp_forced: "Komfort erzwingen",
       night_setback: "Erzwungene Nachtabsenkung",
       night_next: "Nächste Absenkung",
       night_later: "+1 Std.",
@@ -128,6 +131,9 @@
       boost: "Boost",
       boost_until: "until",
       boost_minutes: "Boost duration",
+      comfort_force: "Force comfort",
+      comfort_until: "Comfort until",
+      grp_forced: "Force comfort",
       night_setback: "Forced night setback",
       night_next: "Next setback",
       night_later: "+1 h",
@@ -182,12 +188,14 @@
     boost: "mdi:fire",
     plan_paused: "mdi:calendar-remove-outline",
     night_setback: "mdi:weather-night",
+    forced_comfort: "mdi:sun-thermometer-outline",
   };
 
   // Tile colour per status: heat (warm), night (cool), off (grey), warn (red).
   var STATUS_TONE = {
     comfort: "heat",
     boost: "heat",
+    forced_comfort: "heat",
     setback: "night",
     night_setback: "night",
     plan_paused: "night",
@@ -1064,6 +1072,19 @@
         );
       }
 
+      var forced = periodActive ? this._state(e.comfort_force) : null;
+      if (forced) {
+        var forcedHtml = this._toggle(e.comfort_force, this._t("comfort_force"));
+        var untilSt = forced.state === "on" ? this._state(e.comfort_until) : null;
+        if (untilSt && /^\d\d:\d\d/.test(untilSt.state)) {
+          forcedHtml +=
+            '<div class="row"><span>' + esc(this._t("comfort_until")) + "</span>" +
+            '<span data-slot="comfort" data-ent="' + esc(e.comfort_until) + '" data-value="' +
+            esc(untilSt.state.slice(0, 5)) + '"></span></div>';
+        }
+        html += this._group(this._t("grp_forced"), forcedHtml);
+      }
+
       var plan = "";
       PLAN_SWITCHES.forEach(function (key) {
         if (e[key]) {
@@ -1187,6 +1208,7 @@
         }
       });
       this._mountDatetime(root);
+      this._mountTime(root);
       var inputs = root.querySelectorAll("[data-field]");
       Array.prototype.forEach.call(inputs, function (input) {
         input.addEventListener("input", function () {
@@ -1231,6 +1253,44 @@
         input.value = value;
         input.addEventListener("change", function () {
           send(input.value);
+        });
+        slot.appendChild(input);
+      }
+    }
+
+    /** End time of the forced comfort: HA's time selector, a native input as fallback. */
+    _mountTime(root) {
+      var self = this;
+      var slot = root.querySelector('[data-slot="comfort"]');
+      if (!slot) {
+        return;
+      }
+      var ent = slot.getAttribute("data-ent");
+      var value = slot.getAttribute("data-value");
+      var send = function (v) {
+        self._call("time", "set_value", { entity_id: ent, time: String(v).slice(0, 5) + ":00" });
+      };
+      if (customElements.get("ha-selector")) {
+        var el = document.createElement("ha-selector");
+        el.hass = this._hass;
+        el.selector = { time: {} };
+        el.value = value + ":00";
+        el.addEventListener("value-changed", function (ev) {
+          ev.stopPropagation();
+          if (ev.detail && ev.detail.value && ev.detail.value !== el.value) {
+            el.value = ev.detail.value;
+            send(ev.detail.value);
+          }
+        });
+        slot.appendChild(el);
+      } else {
+        var input = document.createElement("input");
+        input.type = "time";
+        input.value = value;
+        input.addEventListener("change", function () {
+          if (input.value) {
+            send(input.value);
+          }
         });
         slot.appendChild(input);
       }

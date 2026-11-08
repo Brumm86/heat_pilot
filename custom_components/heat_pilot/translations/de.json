@@ -123,6 +123,9 @@
       },
       "plan_paused": {
         "name": "Heizplan heute pausieren"
+      },
+      "comfort_force": {
+        "name": "Komfort erzwingen"
       }
     },
     "number": {
@@ -158,7 +161,8 @@
           "comfort_skipped": "Komfort (Absenkung übersprungen)",
           "boost": "Boost",
           "plan_paused": "Heizplan pausiert",
-          "night_setback": "Nachtabsenkung"
+          "night_setback": "Nachtabsenkung",
+          "forced_comfort": "Komfort erzwungen"
         }
       },
       "heating_period": {
@@ -197,6 +201,9 @@
       },
       "night_weekend_end": {
         "name": "Nacht Fr+Sa: Ende"
+      },
+      "comfort_until": {
+        "name": "Komfort bis"
       }
     },
     "button": {
@@ -242,6 +249,9 @@
     },
     "zha_missing": {
       "message": "Die ZHA-Integration ist nicht geladen; der Anlernmodus kann nicht gestartet werden."
+    },
+    "comfort_until_past": {
+      "message": "Die Endzeit der erzwungenen Komfortphase liegt bereits in der Vergangenheit."
     }
   },
   "selector": {

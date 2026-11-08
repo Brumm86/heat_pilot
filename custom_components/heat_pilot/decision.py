@@ -10,9 +10,12 @@ Priority (highest first):
 2. Absence mode (whole house)      -> frost protection (mode ``heat``)
 3. Door/window open beyond delay   -> off
 4. Boost (explicit, time-limited)  -> full heat, ignores the maximum limit
-5. Room absent (its persons away)  -> off
-6. Schedule paused for today      -> setback
-7. Schedule                        -> comfort or setback
+5. Forced comfort (explicit, until a time of day) -> comfort temperature
+   (beats the schedule, night setback and a paused schedule; the maximum
+   limit still applies)
+6. Room absent (its persons away)  -> off
+7. Schedule paused for today      -> setback
+8. Schedule                        -> comfort or setback
    (the one-shot "skip setback" flag turns a setback phase into comfort)
    A setback phase inside the room's forced night window is reported as
    ``night_setback`` (same target; the coordinator additionally reverts
@@ -41,6 +44,7 @@ class Reason(StrEnum):
     BOOST = "boost"
     PLAN_PAUSED = "plan_paused"
     NIGHT_SETBACK = "night_setback"
+    FORCED_COMFORT = "forced_comfort"
 
 
 HVAC_OFF = "off"
@@ -79,6 +83,8 @@ class RoomInputs:
     plan_paused: bool = False
     # The room's forced night setback is on and its night window is running.
     night_setback_active: bool = False
+    # Comfort was forced for the room until a time of day (the caller checks it).
+    comfort_forced: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +120,14 @@ def decide(inputs: RoomInputs) -> Decision:
     if inputs.boost_active:
         # Asked for explicitly, so it beats room absence and the maximum limit.
         return Decision(HVAC_HEAT, BOOST_TEMP, Reason.BOOST)
+
+    if inputs.comfort_forced:
+        # Asked for explicitly, so it beats room absence, the schedule and the
+        # night setback; only the maximum limit still applies.
+        target = clamp_target(
+            inputs.comfort_temp, inputs.max_limit_enabled, inputs.max_temp
+        )
+        return Decision(HVAC_HEAT, target, Reason.FORCED_COMFORT)
 
     if (
         inputs.absence_shutdown_enabled

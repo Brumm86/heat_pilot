@@ -60,6 +60,9 @@ def _default_room() -> dict[str, Any]:
         # Boost: configured duration and, while running, its end (ISO, UTC).
         "boost_minutes": DEFAULT_BOOST_MINUTES,
         "boost_until": None,
+        # Forced comfort: while running, its end (ISO, UTC). Always on the same
+        # local day it was started.
+        "comfort_until": None,
         "features": {feature: feature not in FEATURES_DEFAULT_OFF for feature in ROOM_FEATURES},
         # ISO date of the last day on which the room asked for heat; used to
         # decide whether a room was "heated today".

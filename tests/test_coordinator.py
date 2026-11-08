@@ -8,6 +8,7 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -809,3 +810,187 @@ async def test_plan_pause_only_for_rooms_with_a_schedule(
         for e in er.async_get(hass).entities.values()
         if e.platform == DOMAIN and e.translation_key == "plan_paused"
     ]
+
+
+async def test_forced_comfort_defaults_to_one_hour_and_then_holds_setback(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    room_id = next(iter(entry.subentries))
+    hass.states.async_set(SCHEDULE, "off")  # the plan says setback
+    await hass.async_block_till_done()
+    assert _temps(climate_calls)[-1] == 17.0
+    climate_calls.clear()
+
+    switch = _switch_id(hass, "comfort_force")
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    assert _temps(climate_calls)[-1] == 21.0
+    assert hass.states.get("sensor.room_status").state == "forced_comfort"
+    assert hass.states.get(_switch_id(hass, "comfort_until")).state == "13:00:00"
+
+    await _advance(hass, freezer, minutes=59)
+    assert coordinator.comfort_forced(room_id)
+
+    # At 13:00 the setback applies again, for the rest of the day.
+    await _advance(hass, freezer, minutes=1, seconds=5)
+    assert not coordinator.comfort_forced(room_id)
+    assert coordinator.room_state(room_id)["comfort_until"] is None
+    assert _temps(climate_calls)[-1] == 17.0
+    assert hass.states.get(switch).state == "off"
+    assert hass.states.get("sensor.room_status").state == "plan_paused"
+
+    # Even a schedule that turns on later today does not heat to comfort.
+    climate_calls.clear()
+    hass.states.async_set(SCHEDULE, "on")
+    await hass.async_block_till_done()
+    assert 21.0 not in _temps(climate_calls)
+
+    # At the next midnight the schedule is back in charge.
+    midnight = dt_util.start_of_local_day(dt_util.now() + timedelta(days=1))
+    freezer.move_to(midnight + timedelta(seconds=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert _temps(climate_calls)[-1] == 21.0
+
+
+async def test_forced_comfort_end_time_can_be_set_and_never_lies_in_the_past(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    entry = await _setup(hass)
+    room_id = next(iter(entry.subentries))
+    switch = _switch_id(hass, "comfort_force")
+    until = _switch_id(hass, "comfort_until")
+    assert hass.states.get(until).state == "unknown"  # off: no end time
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        "time", "set_value", {"entity_id": until, "time": "15:30:00"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(until).state == "15:30:00"
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "time", "set_value", {"entity_id": until, "time": "11:00:00"}, blocking=True
+        )
+    assert entry.runtime_data.comfort_forced(room_id)
+    assert hass.states.get(until).state == "15:30:00"
+
+
+async def test_setting_the_end_time_starts_the_forced_comfort(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    await _setup(hass)
+    until = _switch_id(hass, "comfort_until")
+    await hass.services.async_call(
+        "time", "set_value", {"entity_id": until, "time": "14:00:00"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(_switch_id(hass, "comfort_force")).state == "on"
+
+
+async def test_forced_comfort_is_capped_at_the_end_of_the_day(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("23:30"))
+    entry = await _setup(hass)
+    room_id = next(iter(entry.subentries))
+    await entry.runtime_data.async_start_forced_comfort(room_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(_switch_id(hass, "comfort_until")).state == "23:59:00"
+
+
+async def test_stopping_the_forced_comfort_early_gives_the_schedule_back(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    room_id = next(iter(entry.subentries))
+    hass.states.async_set(SCHEDULE, "off")
+    await hass.async_block_till_done()
+
+    await coordinator.async_start_forced_comfort(room_id)
+    await hass.async_block_till_done()
+    assert _temps(climate_calls)[-1] == 21.0
+    await coordinator.async_stop_forced_comfort(room_id)
+    await hass.async_block_till_done()
+    assert not coordinator.comfort_forced(room_id)
+    assert not coordinator.plan_paused(room_id)
+    assert _temps(climate_calls)[-1] == 17.0  # plan says setback
+    hass.states.async_set(SCHEDULE, "on")
+    await hass.async_block_till_done()
+    assert _temps(climate_calls)[-1] == 21.0
+
+
+async def test_forced_comfort_ignores_the_forced_night_setback(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("21:00"))  # Tuesday, inside the night window
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    room_id = next(iter(entry.subentries))
+    hass.states.async_set(SCHEDULE, "off")
+    await coordinator.async_set_night_setback(room_id, True)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.room_status").state == "night_setback"
+
+    await coordinator.async_start_forced_comfort(room_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.room_status").state == "forced_comfort"
+    assert _temps(climate_calls)[-1] == 21.0
+
+
+async def test_forced_comfort_does_not_heat_outside_the_heating_period(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    await _setup(hass)
+    switch = _switch_id(hass, "comfort_force")
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    pause = _switch_id(hass, "period_paused")
+    await hass.services.async_call("switch", "turn_on", {"entity_id": pause}, blocking=True)
+    await hass.async_block_till_done()
+    assert _modes(climate_calls)[-1] == "off"
+    assert hass.states.get(switch).state == "off"
+
+
+async def test_forced_comfort_survives_a_restart_and_expired_ones_hold_setback(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    room_id = next(iter(entry.subentries))
+    await coordinator.async_start_forced_comfort(room_id)
+    await hass.async_block_till_done()
+    coordinator.async_shutdown_engine()
+
+    # Still running: re-armed.
+    freezer.move_to(_local("12:30"))
+    coordinator._restore_forced_comforts(dt_util.utcnow())
+    assert coordinator.comfort_forced(room_id)
+    coordinator.async_shutdown_engine()
+
+    # Ran out while Home Assistant was down: setback for the rest of the day.
+    freezer.move_to(_local("14:00"))
+    coordinator._restore_forced_comforts(dt_util.utcnow())
+    assert not coordinator.comfort_forced(room_id)
+    assert coordinator.plan_paused(room_id)
+
+
+async def test_forced_comfort_only_for_rooms_with_thermostats(
+    hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local("12:00"))
+    await _setup(hass, {**ROOM_DATA, "heating_type": "external"})
+    for key in ("comfort_force", "comfort_until"):
+        with pytest.raises(AssertionError):
+            _switch_id(hass, key)
