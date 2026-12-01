@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.17.0
+## 0.17.1
 
 - Nachtabsenkung: Die erzwungene Nachtabsenkung gilt jetzt für jeden Raum mit Thermostat und wird pro Raum abgewählt. Der bisherige Schalter „Erzwungene Nachtabsenkung“ (Opt-in, Standard aus) ist durch den Raumschalter „Nachtabsenkung deaktivieren“ (Opt-out, Standard aus = Absenkung greift) ersetzt. Neue Räume bekommen die Nachtabsenkung sofort.
 - Migration: Bestehende Räume behalten ihr Verhalten. Räume, in denen die Nachtabsenkung eingeschaltet war, bleiben aktiv; Räume, in denen sie aus war, erhalten „Nachtabsenkung deaktivieren“ = an. Der alte Schalter (`switch.<raum>_erzwungene_nachtabsenkung`) wird beim Start aus der Entitätsregistry entfernt; Automationen oder Dashboards, die ihn verwenden, müssen auf den neuen Schalter (invertierte Logik) umgestellt werden. Das Attribut `enabled` des Sensors „Nächste Absenkung“ bleibt erhalten.
