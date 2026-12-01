@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0
+
+- Nachtabsenkung: Die erzwungene Nachtabsenkung gilt jetzt für jeden Raum mit Thermostat und wird pro Raum abgewählt. Der bisherige Schalter „Erzwungene Nachtabsenkung“ (Opt-in, Standard aus) ist durch den Raumschalter „Nachtabsenkung deaktivieren“ (Opt-out, Standard aus = Absenkung greift) ersetzt. Neue Räume bekommen die Nachtabsenkung sofort.
+- Migration: Bestehende Räume behalten ihr Verhalten. Räume, in denen die Nachtabsenkung eingeschaltet war, bleiben aktiv; Räume, in denen sie aus war, erhalten „Nachtabsenkung deaktivieren“ = an. Der alte Schalter (`switch.<raum>_erzwungene_nachtabsenkung`) wird beim Start aus der Entitätsregistry entfernt; Automationen oder Dashboards, die ihn verwenden, müssen auf den neuen Schalter (invertierte Logik) umgestellt werden. Das Attribut `enabled` des Sensors „Nächste Absenkung“ bleibt erhalten.
+- Karte: Neben dem Titel sitzt ein kleines Info-Symbol. Mit der Maus (Hover/Fokus) oder per Tipp öffnet es einen Tooltip, der alle Funktionen der Karte erklärt (Kopfzeile, Meldungen, allgemeine Einstellungen, Raumkacheln, Umsortieren, Temperaturen, Boost, Plan, Nachtabsenkung, Tür/Fenster, Schutz). Deutsch und Englisch.
+
 ## 0.16.0
 
 - Karte: Die Raumkacheln lassen sich per Drag & Drop umsortieren. Mit der Maus wird die Kachel einfach gezogen, auf dem Touchscreen (Companion App) zuerst etwa eine drittel Sekunde gedrückt gehalten (kurze Vibration) und dann gezogen; bei normaler Wischbewegung scrollt die Seite weiter wie gewohnt. Beim Ziehen springen die anderen Kacheln live an ihren neuen Platz; eine aufgeklappte Kachel wird dabei eingeklappt. Bedienelemente auf der Kachel (+/−, Schalter, Regler) lösen kein Ziehen aus, und nach dem Ablegen wird die Kachel nicht versehentlich auf- oder zugeklappt.

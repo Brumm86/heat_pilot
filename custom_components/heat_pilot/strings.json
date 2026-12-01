@@ -115,8 +115,8 @@
       "boost": {
         "name": "Boost"
       },
-      "night_setback": {
-        "name": "Forced night setback"
+      "night_setback_disabled": {
+        "name": "Disable night setback"
       },
       "period_paused": {
         "name": "Pause heating period"

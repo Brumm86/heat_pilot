@@ -467,8 +467,8 @@ async def _night_room(hass, freezer, hhmm, *, data=None, enabled=True, day="2026
     freezer.move_to(_local_on(day, hhmm))
     entry = await _setup(hass, data or NO_SCHEDULE_DATA)
     room_id = next(iter(entry.subentries))
-    if enabled:
-        await entry.runtime_data.async_set_night_setback(room_id, True)
+    if not enabled:
+        await entry.runtime_data.async_set_night_setback_disabled(room_id, True)
     return entry.runtime_data, room_id
 
 
@@ -476,8 +476,8 @@ async def test_night_setback_lowers_a_manually_heated_room_when_the_night_starts
     hass: HomeAssistant, climate_calls: list[ServiceCall], freezer: FrozenDateTimeFactory
 ) -> None:
     coordinator, room_id = await _night_room(hass, freezer, "20:00", enabled=False)
-    assert hass.states.get(_switch_id(hass, "night_setback")).state == "off"
-    await coordinator.async_set_night_setback(room_id, True)
+    assert hass.states.get(_switch_id(hass, "night_setback_disabled")).state == "on"
+    await coordinator.async_set_night_setback_disabled(room_id, False)
     _set_thermostat(hass, "heat", 23.0)  # heated by hand in the evening
     await hass.async_block_till_done()
     climate_calls.clear()
@@ -648,7 +648,8 @@ async def test_night_setback_is_offered_to_rooms_with_a_schedule_too(
 ) -> None:
     freezer.move_to(_local("21:00"))
     await _setup(hass)  # the room has a schedule
-    assert hass.states.get(_switch_id(hass, "night_setback")) is not None
+    # Every room has the night setback unless it is opted out (switch is off).
+    assert hass.states.get(_switch_id(hass, "night_setback_disabled")).state == "off"
     assert hass.states.get(_switch_id(hass, "night_setback_later")) is not None
 
 
@@ -682,7 +683,7 @@ async def test_room_heated_only_externally_has_no_thermostat_entities(
     for key in (
         "absence_shutdown", "max_limit", "skip_setback", "opening_shutdown",
         "door_warning_setback_only", "door_warning_heating_only", "comfort",
-        "setback", "setpoint", "night_setback", "boost",
+        "setback", "setpoint", "night_setback_disabled", "boost",
     ):
         with pytest.raises(AssertionError):
             _switch_id(hass, key)

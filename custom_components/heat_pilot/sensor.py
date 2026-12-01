@@ -84,7 +84,7 @@ class NextNightSetbackSensor(HeatPilotEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {
-            "enabled": bool(self.coordinator.room_state(self._room_id)["night_setback"]),
+            "enabled": not self.coordinator.room_state(self._room_id)["night_setback_disabled"],
             "active": self.coordinator.night_setback_active(self._room_id),
             "shift_hours": self.coordinator.night_shift_hours(self._room_id),
         }

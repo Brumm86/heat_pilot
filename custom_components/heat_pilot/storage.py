@@ -64,9 +64,11 @@ def _default_room() -> dict[str, Any]:
         # ISO date of the last day on which the room asked for heat; used to
         # decide whether a room was "heated today".
         "heated_day": None,
-        # Forced night setback: switch, and the "one hour later" shift of one
-        # night (identified by the ISO date on which that night begins).
-        "night_setback": False,
+        # Forced night setback applies to every room with thermostats; this
+        # opts one room out (since 0.17, replaces the opt-in "night_setback").
+        # Also the "one hour later" shift of one night (identified by the ISO
+        # date on which that night begins).
+        "night_setback_disabled": False,
         "night_shift_hours": 0,
         "night_shift_night": None,
         # While a door/window shutdown lasts: [hvac_mode, target] the room's plan
@@ -104,6 +106,12 @@ class HeatPilotStore:
             merged.update({k: v for k, v in room.items() if k != "features"})
             merged["features"] = features
             merged.pop("night_setback_time", None)  # pre-0.14 per-room time
+            # Pre-0.17 the night setback was opt-in ("night_setback"). Rooms
+            # keep their behaviour: those that never switched it on are opted
+            # out now; new rooms get the setback by default.
+            old_enabled = merged.pop("night_setback", False)
+            if "night_setback_disabled" not in room:
+                merged["night_setback_disabled"] = not old_enabled
             rooms[room_id] = merged
         self.data["rooms"] = rooms
 

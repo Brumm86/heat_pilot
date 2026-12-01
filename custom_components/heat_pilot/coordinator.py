@@ -22,7 +22,8 @@ happens at all, the shutdown only switches the thermostats off, and after
 closing they are switched back on with the setpoint they have - unless the
 room's plan target changed in the meantime (then the new target is set).
 
-A room with thermostats can have a forced night setback (switch per room). The
+Every room with thermostats has a forced night setback unless it is opted out
+(switch "disable night setback" per room). The
 night windows are global (weekday and weekend times, see ``night.py``). While a
 room's window runs and its schedule is not in a comfort phase, the room stays at
 its setback temperature: a manual raise is taken back at once, a lower setting
@@ -454,7 +455,7 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
             max_temp=float(g["max_temp"]),
             boost_active=self.boost_active(room.room_id, now),
             plan_paused=self.plan_paused(room.room_id, now),
-            night_setback_active=bool(r["night_setback"])
+            night_setback_active=not r["night_setback_disabled"]
             and room.night_setback_available
             and self._night_window_active(room.room_id, now),
         )
@@ -828,9 +829,9 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
         return nightlib.is_active(dt_util.as_local(now), *self._night_args(room_id))
 
     def night_setback_active(self, room_id: str) -> bool:
-        """The forced night setback is on and its window is running."""
-        return bool(self.store.room(room_id)["night_setback"]) and self._night_window_active(
-            room_id, dt_util.utcnow()
+        """The room is not opted out and its night window is running."""
+        return not self.store.room(room_id)["night_setback_disabled"] and (
+            self._night_window_active(room_id, dt_util.utcnow())
         )
 
     def next_night_start(self, room_id: str) -> datetime | None:
@@ -855,11 +856,12 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
             await self._async_sync_night(room_id)
         self.async_update_listeners()
 
-    async def async_set_night_setback(self, room_id: str, enabled: bool) -> None:
-        """Switch a room's forced night setback on or off."""
+    async def async_set_night_setback_disabled(self, room_id: str, disabled: bool) -> None:
+        """Opt a room out of (or back into) the forced night setback."""
         if self.rooms.get(room_id) is None:
             return
-        self.store.room(room_id)["night_setback"] = enabled
+        enabled = not disabled
+        self.store.room(room_id)["night_setback_disabled"] = disabled
         self.store.schedule_save()
         # Inside a running window the change takes effect right away.
         running = self._night_window_active(room_id, dt_util.utcnow())
@@ -920,7 +922,7 @@ class HeatPilotCoordinator(DataUpdateCoordinator[dict[str, RoomStatus]]):
         self._night_was_active[room_id] = active
         self._arm_night(room_id)
         room_state = self.store.room(room_id)
-        enabled = bool(room_state["night_setback"])
+        enabled = not room_state["night_setback_disabled"]
         if active and not was_active and enabled:
             await self.async_evaluate_room(room_id)
         elif was_active and not active:

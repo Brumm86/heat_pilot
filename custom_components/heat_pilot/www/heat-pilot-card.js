@@ -25,6 +25,21 @@
   var TXT = {
     de: {
       title: "Heat Pilot",
+      info: "Funktionen der Karte",
+      info_title: "Was kann diese Karte?",
+      info_items: [
+        ["Kopfzeile", "Chips zeigen, ob die Heizperiode aktiv ist und ob der Abwesenheitsmodus läuft."],
+        ["Aktive Meldungen", "Warnungen (z. B. nicht erreichbare Geräte, Überhitzung) erscheinen als roter Block; bei einem ausgefallenen Türsensor startet „Anlernmodus starten“ das Pairing (2 Min.)."],
+        ["Allgemeine Einstellungen", "Heizperiode ändern, erzwingen oder pausieren; Abwesenheitsmodus mit Rückkehrzeit (alle Thermostate auf Frostschutz); Frostschutz- und Maximaltemperatur; die beiden globalen Nachtzeiten (So–Do und Fr+Sa)."],
+        ["Raumkacheln", "Zeigen Ist- und Solltemperatur und den Status als Symbol. Mit + und − wird die Solltemperatur aller Thermostate des Raums geändert. Antippen klappt die Details auf (immer nur eine Kachel)."],
+        ["Umsortieren", "Kacheln lassen sich per Drag & Drop verschieben (Touch: kurz gedrückt halten, dann ziehen). Die Reihenfolge wird je Benutzer gespeichert."],
+        ["Temperaturen", "Solltemperatur per Regler sowie Komfort- und Absenktemperatur des Raums."],
+        ["Boost", "Heizt den Raum für die eingestellte Dauer mit voller Leistung und kehrt dann zum Normalbetrieb zurück."],
+        ["Plan", "„Absenkung heute überspringen“ hält den Raum bis zum nächsten Komfortbeginn warm; „Heizplan heute pausieren“ setzt den Zeitplan bis Mitternacht aus; „Plan bearbeiten“ öffnet den Zeitplan."],
+        ["Nachtabsenkung", "Gilt für jeden Raum mit Thermostat: In den globalen Nachtzeiten bleibt er auf Absenktemperatur. „Nachtabsenkung deaktivieren“ nimmt einen Raum dauerhaft aus; „+1 Std.“ verschiebt den Beginn der laufenden/nächsten Nacht um eine Stunde."],
+        ["Tür / Fenster", "Türwarnung (optional nur in der Absenkung oder nur beim Heizen) und Abschaltung bei offener Tür bzw. offenem Fenster."],
+        ["Schutz", "Abschaltung bei Raumabwesenheit und Begrenzung der Maximaltemperatur."],
+      ],
       general: "Allgemeine Einstellungen",
       expand: "Aufklappen",
       collapse: "Einklappen",
@@ -62,7 +77,7 @@
       boost: "Boost",
       boost_until: "bis",
       boost_minutes: "Boost-Dauer",
-      night_setback: "Erzwungene Nachtabsenkung",
+      night_setback_disabled: "Nachtabsenkung deaktivieren",
       night_next: "Nächste Absenkung",
       night_later: "+1 Std.",
       night_weekday: "Nacht So–Do",
@@ -91,6 +106,21 @@
     },
     en: {
       title: "Heat Pilot",
+      info: "Card functions",
+      info_title: "What can this card do?",
+      info_items: [
+        ["Header", "Chips show whether the heating period is active and whether absence mode is running."],
+        ["Active alerts", "Warnings (e.g. unreachable devices, overheating) appear as a red block; for a failed door sensor, \"Start pairing mode\" opens pairing (2 min)."],
+        ["General settings", "Change, force or pause the heating period; absence mode with return time (all thermostats to frost protection); frost protection and maximum temperature; the two global night windows (Sun–Thu and Fri+Sat)."],
+        ["Room tiles", "Show current and target temperature and the status as an icon. + and − change the target of all the room's thermostats. Tap a tile to open its details (one at a time)."],
+        ["Rearranging", "Drag and drop tiles to reorder them (touch: press and hold briefly, then drag). The order is saved per user."],
+        ["Temperatures", "Target temperature slider plus the room's comfort and setback temperatures."],
+        ["Boost", "Heats the room at full power for the set time, then returns to normal."],
+        ["Schedule", "\"Skip setback today\" keeps the room warm until the next comfort start; \"Pause schedule today\" suspends the schedule until midnight; \"Edit schedule\" opens the schedule."],
+        ["Night setback", "Applies to every room with thermostats: during the global night windows it stays at its setback temperature. \"Disable night setback\" permanently exempts a room; \"+1 h\" pushes the start of the current/next night back by an hour."],
+        ["Door / window", "Door warning (optionally only during setback or only while heating) and shutdown while a door or window is open."],
+        ["Protection", "Shutdown when the room is vacant and a cap on the maximum temperature."],
+      ],
       general: "General settings",
       expand: "Expand",
       collapse: "Collapse",
@@ -128,7 +158,7 @@
       boost: "Boost",
       boost_until: "until",
       boost_minutes: "Boost duration",
-      night_setback: "Forced night setback",
+      night_setback_disabled: "Disable night setback",
       night_next: "Next setback",
       night_later: "+1 h",
       night_weekday: "Night Sun–Thu",
@@ -158,7 +188,7 @@
   };
 
   // Switches per detail group (a group is hidden when none of them exists).
-  var PLAN_SWITCHES = ["skip_setback", "plan_paused", "night_setback"];
+  var PLAN_SWITCHES = ["skip_setback", "plan_paused", "night_setback_disabled"];
   var PROTECT_SWITCHES = ["absence_shutdown", "max_limit"];
 
   // Everything that belongs to a door/window sensor; shown only for rooms that
@@ -246,6 +276,19 @@
     "h3{margin:0;font-size:1em;font-weight:500}" +
     ".bar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}" +
     ".chips{display:flex;gap:6px;flex-wrap:wrap}" +
+    // info icon with tooltip (hover/focus on desktop, tap on touch screens)
+    ".bar{position:relative}" +
+    ".ttl{display:inline-flex;align-items:center;gap:6px}" +
+    ".infobtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;" +
+    "border:none;border-radius:50%;background:none;cursor:pointer;color:var(--secondary-text-color);--mdc-icon-size:20px}" +
+    ".infobtn:hover,.infobtn:focus-visible{background:var(--secondary-background-color);color:var(--primary-text-color)}" +
+    ".tip{display:none;position:absolute;z-index:5;top:100%;left:0;right:0;max-width:440px;max-height:70vh;overflow:auto;" +
+    "margin-top:4px;padding:12px 14px;border:1px solid var(--divider-color);border-radius:var(--hp-radius);" +
+    "background:var(--card-background-color,#fff);color:var(--primary-text-color);box-shadow:0 8px 24px rgba(0,0,0,.25);" +
+    "font-size:.9em;line-height:1.4}" +
+    ".tip b{display:block;margin-top:8px}.tip b:first-child{margin-top:0}" +
+    ".tip p{margin:0;color:var(--secondary-text-color)}" +
+    ".ttl:hover .tip,.ttl:focus-within .tip,.ttl.open .tip{display:block}" +
     ".chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:12px;font-size:.85em;" +
     "background:var(--secondary-background-color);color:var(--primary-text-color);--mdc-icon-size:16px}" +
     ".chip.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}" +
@@ -331,6 +374,7 @@
       this._periodOpen = false;
       this._periodDraft = null;
       this._globalOpen = false;
+      this._tipOpen = false; // info tooltip pinned open by a tap
       this._room = null; // device id of the one open room tile
       this._error = "";
       this._errorTimer = null;
@@ -855,6 +899,23 @@
       return html + "</div>";
     }
 
+    /** Title with the small info icon; its tooltip explains every function of the card. */
+    _titleHtml() {
+      var items = this._t("info_items");
+      var tip = '<div class="tip" role="tooltip" id="hp-tip"><b>' + esc(this._t("info_title")) + "</b>";
+      (Array.isArray(items) ? items : []).forEach(function (it) {
+        tip += "<b>" + esc(it[0]) + "</b><p>" + esc(it[1]) + "</p>";
+      });
+      tip += "</div>";
+      return (
+        '<span class="ttl' + (this._tipOpen ? " open" : "") + '"><h2>' +
+        esc(this._config.title || this._t("title")) + "</h2>" +
+        '<button class="infobtn" data-act="info" aria-describedby="hp-tip" aria-label="' +
+        esc(this._t("info")) + '" title="' + esc(this._t("info")) + '">' +
+        icon("mdi:information-outline") + "</button>" + tip + "</span>"
+      );
+    }
+
     _renderHeader(g) {
       var chips = "";
       var period = this._state(g.heating_period);
@@ -868,8 +929,8 @@
       if (absence && absence.state === "on") {
         chips += '<span class="chip warn">' + icon("mdi:home-export-outline") + esc(this._t("absence_chip")) + "</span>";
       }
-      return '<div class="bar"><h2>' + esc(this._config.title || this._t("title")) +
-        '</h2><div class="chips">' + chips + "</div></div>";
+      return '<div class="bar">' + this._titleHtml() +
+        '<div class="chips">' + chips + "</div></div>";
     }
 
     _renderGlobalSection(g) {
@@ -1126,7 +1187,7 @@
       var data = this._collect();
       var html = "<style>" + STYLE + "</style><ha-card>";
       if (!data.found) {
-        html += '<div class="bar"><h2>' + esc(this._config.title || this._t("title")) + "</h2></div>" +
+        html += '<div class="bar">' + this._titleHtml() + "</div>" +
           '<div class="empty">' + esc(this._t("no_entities")) + "</div>";
       } else {
         html += this._renderHeader(data.global);
@@ -1268,6 +1329,9 @@
       } else if (act === "room") {
         var key = node.getAttribute("data-key");
         this._room = this._room === key ? null : key;
+        this._render();
+      } else if (act === "info") {
+        this._tipOpen = !this._tipOpen;
         this._render();
       } else if (act === "global") {
         this._globalOpen = !this._globalOpen;

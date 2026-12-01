@@ -181,7 +181,7 @@ _ENTITY_DOMAINS = ("switch", "number", "sensor", "button", "time", "binary_senso
 # Entities a room only has with thermostats (everything but the door warning).
 _THERMOSTAT_ONLY_KEYS = (
     "comfort", "setback", "skip_setback", "boost", "boost_minutes", "plan_paused",
-    "night_setback", "next_night_setback", "night_setback_later", "setpoint",
+    "night_setback_disabled", "next_night_setback", "night_setback_later", "setpoint",
     "door_warning_setback_only", "door_warning_heating_only", "opening_shutdown",
     "absence_shutdown", "max_limit",
 )
@@ -193,7 +193,8 @@ def _prune_room_entities(
     """Remove registry entries of room entities that no longer exist."""
     registry = er.async_get(hass)
     for room_id, room in coordinator.rooms.items():
-        stale = {"night_setback_time"}  # per-room night time, gone since 0.14
+        # Gone: the per-room night time (0.14), the opt-in night setback switch (0.17).
+        stale = {"night_setback_time", "night_setback"}
         if not room.thermostats:
             stale |= set(_THERMOSTAT_ONLY_KEYS)
         elif room.schedule is None:

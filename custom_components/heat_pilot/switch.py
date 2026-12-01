@@ -39,7 +39,7 @@ async def async_setup_entry(
         if coordinator.rooms[room_id].schedule:
             entities.append(PlanPauseSwitch(coordinator, room_id))
         if coordinator.rooms[room_id].night_setback_available:
-            entities.append(NightSetbackSwitch(coordinator, room_id))
+            entities.append(NightSetbackDisabledSwitch(coordinator, room_id))
         async_add_entities(entities, config_subentry_id=room_id)
 
 
@@ -184,20 +184,20 @@ class SkipSetbackSwitch(HeatPilotEntity, SwitchEntity):
         await self.coordinator.async_set_room_value(self._room_id, "skip_setback", False)
 
 
-class NightSetbackSwitch(HeatPilotEntity, SwitchEntity):
-    """Keep the room at its setback temperature during the global night window."""
+class NightSetbackDisabledSwitch(HeatPilotEntity, SwitchEntity):
+    """Opt the room out of the forced night setback (on = no night setback)."""
 
-    _attr_icon = "mdi:weather-night"
+    _attr_icon = "mdi:weather-night-off"
 
     def __init__(self, coordinator: HeatPilotCoordinator, room_id: str) -> None:
-        super().__init__(coordinator, "night_setback", room_id)
+        super().__init__(coordinator, "night_setback_disabled", room_id)
 
     @property
     def is_on(self) -> bool:
-        return bool(self.coordinator.room_state(self._room_id)["night_setback"])
+        return bool(self.coordinator.room_state(self._room_id)["night_setback_disabled"])
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_night_setback(self._room_id, True)
+        await self.coordinator.async_set_night_setback_disabled(self._room_id, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_night_setback(self._room_id, False)
+        await self.coordinator.async_set_night_setback_disabled(self._room_id, False)
